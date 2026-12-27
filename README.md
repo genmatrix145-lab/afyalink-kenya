@@ -4,6 +4,8 @@ An open, real-time monitoring platform for Kenya's Level 5 and county referral h
 
 > Prototype for Challenge 6: AI, IoT and data analytics for healthcare access in Kenya. **All data is illustrative sample data.** It is not connected to any real hospital system.
 
+**Live demo:** https://afyalink-kenya.pplx.app (demo accounts use PIN `1234`)
+
 ## Problem
 
 - Patients in rural counties (Turkana, Garissa, Kitui) travel long distances only to find that a service is down or a medicine is out of stock.
