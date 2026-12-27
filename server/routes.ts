@@ -35,6 +35,9 @@ function activity(hid: number | null, kind: string, message: string, actor = "Sy
   broadcast("activity", { hospitalId: hid });
 }
 
+// Only allow inert media formats (no SVG/HTML) to prevent stored XSS
+const SAFE_MIME = /^(image\/(png|jpeg|webp|gif)|audio\/(webm|ogg|mpeg|mp4|wav)|video\/(webm|mp4))$/;
+
 // ---------------- Auth middleware ----------------
 function getUser(req: Request): User | null {
   const h = req.headers.authorization || "";
@@ -80,7 +83,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(rows.map((r) => ({ ...r, hospital: hName(r.hospital_id) })));
   });
   app.post("/api/auth/login", (req, res) => {
-    const ip = (req.headers["x-visitor-id"] as string) || req.ip || "x";
+    const ip = req.ip || "x";
     const now = Date.now();
     const att = (loginAttempts.get(ip) || []).filter((t) => now - t < 60000);
     if (att.length >= 6) return res.status(429).json({ message: "Too many attempts. Wait one minute." });
@@ -400,7 +403,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (b.media) {
       mediaId = crypto.randomUUID();
       const mime = (b.mime || "application/octet-stream").split(";")[0];
-      if (!/^(audio|video|image)\//.test(mime)) return res.status(400).json({ message: "Unsupported media type" });
+      if (!SAFE_MIME.test(mime)) return res.status(400).json({ message: "Unsupported media type" });
       db.prepare("INSERT INTO media (id, mime, data, owner, ts) VALUES (?,?,?,?,?)").run(mediaId, mime, Buffer.from(b.media, "base64"), u.id, Date.now());
     }
     db.prepare("INSERT INTO messages (from_id, to_id, kind, body, media_id, ts) VALUES (?,?,?,?,?,?)").run(u.id, b.to, b.kind, clean(b.body), mediaId, Date.now());
@@ -412,13 +415,21 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const u = (req as any).user;
     const b = parse(z.object({ media: z.string().max(14_000_000), mime: z.string().max(60) }), req.body, res); if (!b) return;
     const id = crypto.randomUUID(); const mime = b.mime.split(";")[0];
-    if (!/^(audio|video|image)\//.test(mime)) return res.status(400).json({ message: "Unsupported media type" });
+    if (!SAFE_MIME.test(mime)) return res.status(400).json({ message: "Unsupported media type" });
     db.prepare("INSERT INTO media (id, mime, data, owner, ts) VALUES (?,?,?,?,?)").run(id, mime, Buffer.from(b.media, "base64"), u.id, Date.now());
     res.json({ id });
   });
   app.get("/api/media/:id", (req, res) => {
     const m = db.prepare("SELECT * FROM media WHERE id=?").get(req.params.id) as any;
     if (!m) return res.status(404).end();
+    // Education media is public; chat media only for the sender or recipient
+    const isEdu = db.prepare("SELECT 1 FROM education WHERE media_id=?").get(m.id);
+    if (!isEdu) {
+      const u = getUser(req);
+      const ok = u && (m.owner === u.id || db.prepare("SELECT 1 FROM messages WHERE media_id=? AND (from_id=? OR to_id=?)").get(m.id, u.id, u.id));
+      if (!ok) return res.status(403).end();
+    }
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox"); res.setHeader("Content-Disposition", "inline");
     res.setHeader("Content-Type", m.mime); res.setHeader("Cache-Control", "private, max-age=3600"); res.end(m.data);
   });
   // WebRTC signalling relay for live video/voice calls
