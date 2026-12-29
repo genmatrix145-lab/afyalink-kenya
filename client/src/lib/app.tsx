@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { API_BASE, apiJson, queryClient, setToken, getToken } from "./queryClient";
 
-export type User = { id: number; name: string; role: "patient" | "doctor" | "nurse" | "admin" | "officer"; hospital_id: number | null; hospital: string; department: string; title: string };
+export type User = { id: number; name: string; role: "patient" | "doctor" | "nurse" | "admin" | "officer"; hospital_id: number | null; hospital: string; department: string; title: string; county?: string | null };
 
 type Ctx = {
   user: User | null;
@@ -19,14 +19,16 @@ const AppCtx = createContext<Ctx>(null as any);
 export const useApp = () => useContext(AppCtx);
 
 const TOPIC_KEYS: Record<string, string[]> = {
-  inventory: ["/api/inventory", "/api/overview", "/api/redistribution", "/api/funding"],
+  inventory: ["/api/inventory", "/api/overview", "/api/redistribution", "/api/funding", "/api/sharing", "/api/command"],
+  security: ["/api/security/status", "/api/security/events"],
+  ai: ["/api/ai/predictions", "/api/ai/validation", "/api/ai/performance"],
   vitals: ["/api/monitor"],
   queue: ["/api/monitor", "/api/overview"],
   activity: ["/api/activity"],
   services: ["/api/hospitals", "/api/services", "/api/overview"],
   feedback: ["/api/feedback", "/api/overview", "/api/hospitals"],
   assessments: ["/api/assessments", "/api/overview"],
-  outbreaks: ["/api/outbreaks", "/api/overview"],
+  outbreaks: ["/api/outbreaks", "/api/overview", "/api/ai/predictions", "/api/ai/validation", "/api/command"],
   education: ["/api/education"],
   recovery: ["/api/recovery"],
 };

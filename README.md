@@ -45,6 +45,35 @@ Every change (stock movement, feedback, assessment, vitals alert) is pushed to a
 - **Security**: salted scrypt PIN hashes with constant-time compare; in-memory session tokens; 15-minute idle sign-out; role-based access; login rate limit; zod validation and input sanitization; de-identified public views; consent for published feedback; SHA-256 hash-chained audit log; peer-to-peer encrypted calls (DTLS-SRTP)
 - **Responsible AI**: a human stays in the loop for every alert, every alert explains why it fired, and limitations are documented on the Trust page. Designed with the Kenya Data Protection Act 2019 and Digital Health Act 2023 in mind
 
+## Medicine sharing engine (`/sharing`)
+
+When a hospital runs short of a medicine, AfyaLink automatically:
+
+1. Identifies the shortage (stock below the reorder level or under 14 days of cover).
+2. Searches every connected hospital for the **same generic, dosage form and strength** — look-alike products (e.g. dispersible vs. tablet, NPH vs. soluble insulin) are rejected.
+3. Counts only **unexpired batches** (FEFO) that still leave at least 30 days of shelf life after the receiver uses them.
+4. Calculates a **protected reserve** for each potential supplier: daily demand (raised 50% for an outbreak Alert, 25% for Watch) × (resupply lead time + safety buffer), never below the reorder level or emergency floor, minus stock already committed. Only stock above that reserve can be released.
+5. Compares road distance, transport time and storage needs (cold-chain items have a maximum transit time).
+6. Scores and recommends the best supplier (fulfilment 40%, transport time 30%, donor margin 15%, waste avoided 15%), splitting across up to two hospitals and sending any gap to KEMSA.
+
+**Safety rule:** AfyaLink never recommends medicine a supplier needs for its own patients. The rule is enforced when the plan is built and re-checked at approval and dispatch, and a self-test reports any violation. Transfers follow Requested → Approved → Dispatched → Received, with inventory and audit records updated at each step.
+
+## Cybersecurity engine (`/security`)
+
+- Authentication: account + PIN (salted scrypt, constant-time check), random server-side session tokens, idle timeout, lockout after 5 wrong PINs.
+- Encryption: AES-256-GCM with HKDF sub-keys for chat messages, recovery notes and voice/video/image media at rest.
+- Role- and county-scoped access control enforced on the server.
+- Tamper-evident SHA-256 hash-chained audit log.
+- Intrusion detection: signature rules (SQL injection, XSS, path traversal, command injection) and behaviour rules (brute force, credential spraying, privilege probing, forged tokens, flooding) with automatic blocking; a labelled attack simulation for demos.
+
+## AI surveillance engine (`/ai`)
+
+Disease prediction and outbreak detection per county, officer validation of alerts (confirm/dismiss), backtested model performance and a model registry. All model calls go through a privacy gateway that only passes de-identified, aggregated data and logs every access.
+
+## Central monitoring (`/command`)
+
+One dashboard for authorized users with a Kenya map and Red/Amber/Green status per hospital: hospital managers see their hospital, county health officers their county, the Ministry the whole country. Press Ctrl/⌘+K anywhere for quick search.
+
 ## Architecture
 
 ```
@@ -67,7 +96,8 @@ SQLite (better-sqlite3) – hospitals, services, inventory, transactions, funds,
 | Nurse | Mary Njeri |
 | Pharmaceutical technologist | Kevin Mutiso |
 | Medical superintendent (admin) | Sarah Mutua (Nakuru), Halima Abdullahi (Garissa) |
-| MoH health officer | James Kiprono |
+| MoH health officer (national) | James Kiprono |
+| County health officer (Kisumu) | Rose Adhiambo |
 
 Public pages need no sign-in.
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, Building2, ClipboardList, Activity, Package, Landmark, Bug, MessageSquareHeart, Stethoscope, BookOpenCheck, MessagesSquare, ShieldCheck, ClipboardCheck, Menu, X, LogIn, LogOut, KeyRound, ArrowLeft } from "lucide-react";
+import { LayoutDashboard, Building2, ClipboardList, Activity, Package, Landmark, Bug, MessageSquareHeart, Stethoscope, BookOpenCheck, MessagesSquare, ShieldCheck, ClipboardCheck, Menu, X, LogIn, LogOut, KeyRound, ArrowLeft, ArrowLeftRight, Radar, BrainCircuit, ShieldHalf, Search, CornerDownLeft } from "lucide-react";
 import { useApp, timeAgo } from "@/lib/app";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ const NAV = [
     { href: "/procedures", label: "Services & procedures", icon: ClipboardList },
     { href: "/monitor", label: "Live hospital monitor", icon: Activity },
     { href: "/supplies", label: "Medicines & equipment", icon: Package },
+    { href: "/sharing", label: "Medicine sharing engine", icon: ArrowLeftRight },
     { href: "/funding", label: "Government funding", icon: Landmark },
     { href: "/surveillance", label: "Disease surveillance", icon: Bug },
     { href: "/feedback", label: "Ratings & feedback", icon: MessageSquareHeart },
@@ -26,6 +27,11 @@ const NAV = [
     { href: "/messages", label: "Messages & calls", icon: MessagesSquare },
     { href: "/assessments", label: "Government assessments", icon: ClipboardCheck },
     { href: "/trust", label: "Security & responsible AI", icon: ShieldCheck },
+  ]},
+  { group: "Command & intelligence", items: [
+    { href: "/command", label: "Central monitoring", icon: Radar },
+    { href: "/ai", label: "AI surveillance engine", icon: BrainCircuit },
+    { href: "/security", label: "Cybersecurity engine", icon: ShieldHalf },
   ]},
 ];
 
@@ -54,7 +60,7 @@ function Logo() {
       </svg>
       <div className="leading-tight">
         <div className="font-semibold text-[15px]">AfyaLink Kenya</div>
-        <div className="text-[11px] text-muted-foreground">County hospital platform</div>
+        <div className="text-[11px] text-muted-foreground hidden sm:block lg:block">County hospital platform</div>
       </div>
     </div>
   );
@@ -88,6 +94,52 @@ function BackButton() {
     <Button size="sm" variant="ghost" onClick={goBack} aria-label="Go back" title="Go back" data-testid="button-back" className="px-2 shrink-0">
       <ArrowLeft className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Back</span>
     </Button>
+  );
+}
+
+// Quick search: Ctrl/⌘+K or "/" opens a page finder
+function QuickSearch() {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const [, navigate] = useLocation();
+  const all = NAV.flatMap((g) => g.items.map((it) => ({ ...it, group: g.group })));
+  const res = all.filter((it) => (it.label + " " + it.group).toLowerCase().includes(q.toLowerCase()));
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const typing = /input|textarea|select/i.test((e.target as HTMLElement)?.tagName || "");
+      if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) { e.preventDefault(); setOpen(true); setQ(""); setI(0); }
+    };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, []);
+  const go = (href: string) => { setOpen(false); navigate(href); };
+  return (
+    <>
+      <button onClick={() => { setOpen(true); setQ(""); setI(0); }} data-testid="button-quick-search" aria-label="Search pages" className="hidden md:flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card text-xs text-muted-foreground hover:bg-muted w-56">
+        <Search className="w-3.5 h-3.5" />Search AfyaLink…<kbd className="ml-auto font-mono text-[10px] border border-border rounded px-1">Ctrl K</kbd>
+      </button>
+      <button onClick={() => { setOpen(true); setQ(""); setI(0); }} aria-label="Search pages" className="md:hidden p-1.5" data-testid="button-quick-search-mobile"><Search className="w-4 h-4" /></button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg p-0 gap-0 overflow-hidden">
+          <DialogHeader className="sr-only"><DialogTitle>Search pages</DialogTitle><DialogDescription>Type to find a page, then press Enter.</DialogDescription></DialogHeader>
+          <div className="flex items-center gap-2 border-b border-border px-3">
+            <Search className="w-4 h-4 text-muted-foreground" />
+            <input autoFocus data-testid="input-quick-search" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Go to… (e.g. sharing, outbreaks, security)" className="h-12 flex-1 bg-transparent text-sm outline-none"
+              onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setI((x) => Math.min(res.length - 1, x + 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setI((x) => Math.max(0, x - 1)); } if (e.key === "Enter" && res[i]) go(res[i].href); }} />
+          </div>
+          <ul className="max-h-[360px] overflow-y-auto p-1.5" role="listbox">
+            {res.map((it, k) => (
+              <li key={it.href} role="option" aria-selected={k === i}>
+                <button onMouseEnter={() => setI(k)} onClick={() => go(it.href)} className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm text-left", k === i ? "bg-accent text-accent-foreground" : "")}>
+                  <it.icon className="w-4 h-4 shrink-0" /><span className="flex-1">{it.label}</span><span className="text-[11px] text-muted-foreground">{it.group}</span>{k === i && <CornerDownLeft className="w-3.5 h-3.5 text-muted-foreground" />}
+                </button>
+              </li>
+            ))}
+            {!res.length && <li className="text-sm text-muted-foreground p-3">No pages match "{q}".</li>}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -175,19 +227,20 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border">
-          <div className="flex items-center gap-3 px-4 lg:px-6 h-14">
+          <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 lg:px-6 h-14">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)} data-testid="button-open-menu"><Menu className="w-5 h-5" /></button>
             <BackButton />
             <div className="lg:hidden"><Logo /></div>
             <div className="hidden sm:block"><LiveBadge /></div>
             <div className="ml-auto flex items-center gap-2 min-w-0">
+              <QuickSearch />
               {user ? (
                 <>
                   <div className="hidden md:block text-right leading-tight min-w-0">
                     <div className="text-sm font-medium truncate" data-testid="text-user-name">{user.name}</div>
                     <div className="text-xs text-muted-foreground truncate">{user.title}{user.hospital_id ? " · " + user.hospital : ""}</div>
                   </div>
-                  <Button size="sm" variant="outline" onClick={logout} data-testid="button-logout"><LogOut className="w-4 h-4 mr-1" />Sign out</Button>
+                  <Button size="sm" variant="outline" onClick={logout} data-testid="button-logout"><LogOut className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Sign out</span></Button>
                 </>
               ) : (
                 <Button size="sm" onClick={() => setLoginOpen(true)} data-testid="button-login"><LogIn className="w-4 h-4 mr-1" />Sign in</Button>

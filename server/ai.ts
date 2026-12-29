@@ -92,6 +92,29 @@ export function redistribution() {
 }
 
 // ---------------- Disease outbreak early warning ----------------
+// Outbreak detector for one county/disease series. Shared by live alerts and the validation backtest.
+export function detectSeries(counts: number[], d: string) {
+  const n = counts.length;
+  const cur = counts.slice(n - 7).reduce((a, b) => a + b, 0);
+  const weeks = [1, 2, 3, 4].map((w) => counts.slice(n - 7 * (w + 1), n - 7 * w).reduce((a, b) => a + b, 0));
+  const mu = mean(weeks), sigma = Math.max(sd(weeks), Math.sqrt(Math.max(mu, 1)));
+  const z = (cur - mu) / sigma;
+  // log-linear regression on last 14 days for growth & forecast
+  const y = counts.slice(n - 14).map((x) => Math.log(1 + x));
+  const xs = y.map((_, i) => i);
+  const mx = mean(xs), my = mean(y);
+  const slope = xs.reduce((a, x, i) => a + (x - mx) * (y[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+  const icpt = my - slope * mx;
+  const forecast = [1, 2, 3, 4, 5, 6, 7].map((h) => Math.max(0, Math.exp(icpt + slope * (13 + h)) - 1));
+  const fc7 = Math.round(forecast.reduce((a, b) => a + b, 0));
+  const growth = Math.round((Math.exp(slope) - 1) * 1000) / 10;
+  let level = "Normal";
+  if ((d === "Cholera" && cur >= 5) || (d === "Measles" && cur >= 5) || z >= 3 || (z >= 2 && growth > 4)) level = "Alert";
+  else if (z >= 1.5 || (growth > 3 && cur > mu)) level = "Watch";
+  const why = `Last 7 days: ${cur} cases vs 4-week baseline ${mu.toFixed(1)} (z = ${z.toFixed(1)}). Trend ${growth >= 0 ? "+" : ""}${growth}%/day; model expects ~${fc7} cases next week.` + (d === "Cholera" && cur >= 5 ? " Cholera cluster threshold reached (IDSR)." : "") + (d === "Measles" && cur >= 5 ? " Measles cluster ≥5 cases (IDSR threshold)." : "");
+  return { cur, mu, z, growth, forecast, fc7, level, why };
+}
+
 export function outbreaks(county?: string) {
   const rows = (county ? db.prepare("SELECT * FROM cases WHERE county=? ORDER BY day").all(county) : db.prepare("SELECT * FROM cases ORDER BY day").all()) as any[];
   const groups = new Map<string, any[]>();
@@ -100,24 +123,7 @@ export function outbreaks(county?: string) {
   for (const [k, arr] of groups) {
     const [c, d] = k.split("|");
     const counts = arr.map((r) => r.count);
-    const n = counts.length;
-    const cur = counts.slice(n - 7).reduce((a, b) => a + b, 0);
-    const weeks = [1, 2, 3, 4].map((w) => counts.slice(n - 7 * (w + 1), n - 7 * w).reduce((a, b) => a + b, 0));
-    const mu = mean(weeks), sigma = Math.max(sd(weeks), Math.sqrt(Math.max(mu, 1)));
-    const z = (cur - mu) / sigma;
-    // log-linear regression on last 14 days for growth & forecast
-    const y = counts.slice(n - 14).map((x) => Math.log(1 + x));
-    const xs = y.map((_, i) => i);
-    const mx = mean(xs), my = mean(y);
-    const slope = xs.reduce((a, x, i) => a + (x - mx) * (y[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
-    const icpt = my - slope * mx;
-    const forecast = [1, 2, 3, 4, 5, 6, 7].map((h) => Math.max(0, Math.exp(icpt + slope * (13 + h)) - 1));
-    const fc7 = Math.round(forecast.reduce((a, b) => a + b, 0));
-    const growth = Math.round((Math.exp(slope) - 1) * 1000) / 10;
-    let level = "Normal";
-    if ((d === "Cholera" && cur >= 5) || (d === "Measles" && cur >= 5) || z >= 3 || (z >= 2 && growth > 4)) level = "Alert";
-    else if (z >= 1.5 || (growth > 3 && cur > mu)) level = "Watch";
-    const why = `Last 7 days: ${cur} cases vs 4-week baseline ${mu.toFixed(1)} (z = ${z.toFixed(1)}). Trend ${growth >= 0 ? "+" : ""}${growth}%/day; model expects ~${fc7} cases next week.` + (d === "Cholera" && cur >= 5 ? " Cholera cluster threshold reached (IDSR)." : "") + (d === "Measles" && cur >= 5 ? " Measles cluster ≥5 cases (IDSR threshold)." : "");
+    const { cur, mu, z, growth, forecast, fc7, level, why } = detectSeries(counts, d);
     res.push({ county: c, disease: d, last7: cur, baseline: Math.round(mu * 10) / 10, z: Math.round(z * 10) / 10, growth, forecast7: fc7, level, why, series: arr.slice(-28).map((r) => ({ day: r.day, count: r.count })), forecast: forecast.map((v, i) => ({ day: dayStr(new Date(Date.now() + (i + 1) * DAY)), count: Math.round(v * 10) / 10 })) });
   }
   const order: any = { Alert: 0, Watch: 1, Normal: 2 };

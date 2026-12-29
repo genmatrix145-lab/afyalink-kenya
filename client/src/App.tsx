@@ -21,6 +21,10 @@ import Care from "@/pages/Care";
 import Messages from "@/pages/Messages";
 import Assessments from "@/pages/Assessments";
 import Trust from "@/pages/Trust";
+import Sharing from "@/pages/Sharing";
+import Command from "@/pages/Command";
+import Security from "@/pages/Security";
+import AiEngine from "@/pages/AiEngine";
 
 function AppRouter() {
   return (
@@ -39,6 +43,10 @@ function AppRouter() {
       <Route path="/messages" component={Messages} />
       <Route path="/assessments" component={Assessments} />
       <Route path="/trust" component={Trust} />
+      <Route path="/sharing" component={Sharing} />
+      <Route path="/command" component={Command} />
+      <Route path="/security" component={Security} />
+      <Route path="/ai" component={AiEngine} />
       <Route component={NotFound} />
     </Switch>
   );

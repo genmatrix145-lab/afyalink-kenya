@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
@@ -114,7 +115,7 @@ export default function Supplies() {
                   </ResponsiveContainer>
                 </div>
               </Tile>
-              <Tile title="AI redistribution suggestions" subtitle="Move surplus stock to hospitals running out">
+              <Tile title="AI redistribution suggestions" subtitle="From the medicine sharing engine — suppliers always keep enough for their own patients" actions={<Link href="/sharing" className="text-xs text-primary font-medium hover:underline" data-testid="link-open-sharing">Open sharing engine →</Link>}>
                 <ul className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                   {(redis || []).slice(0, 8).map((r, k) => (
                     <li key={k} className="text-sm border border-border rounded-md p-2.5 bg-secondary" data-testid={`card-redistribution-${k}`}>
