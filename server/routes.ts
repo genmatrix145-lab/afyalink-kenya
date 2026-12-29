@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { db, seedIfEmpty, hashPin, HOSPITALS, ASSESS_CATS, DAY, dayStr, COUNTIES, DISEASES } from "./db";
-import { news2, forecastItems, redistribution, outbreaks, sentiment, triage, SYMPTOMS } from "./ai";
+import { news2, forecastItems, redistribution, outbreaks, sentiment, triage, understandText, SYMPTOMS } from "./ai";
 
 type User = { id: number; name: string; role: string; hospital_id: number | null; department: string; title: string; patient_id: number | null };
 const sessions = new Map<string, { userId: number; exp: number }>();
@@ -337,8 +337,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // ---------- triage ----------
   app.get("/api/triage/symptoms", (_req, res) => res.json(SYMPTOMS));
   app.post("/api/triage", (req, res) => {
-    const b = parse(z.object({ symptoms: z.array(z.string()).max(24), age: z.number().min(0).max(120), county: z.string().optional() }), req.body, res); if (!b) return;
-    res.json(triage(b.symptoms, b.age, b.county));
+    const b = parse(z.object({ symptoms: z.array(z.string().max(60)).max(24).default([]), description: z.string().max(1000).optional(), age: z.number().min(0).max(120), county: z.string().max(40).optional() }), req.body, res); if (!b) return;
+    const picked = b.symptoms.filter((s) => SYMPTOMS.includes(s));
+    const nlp = b.description ? understandText(b.description) : null;
+    const all = Array.from(new Set([...picked, ...(nlp?.found.map((f) => f.symptom) || [])]));
+    if (!all.length) return res.status(400).json({ message: "We could not recognise any symptoms. Please describe them in more detail or select from the list." });
+    // The description is analysed in memory only and never stored.
+    // Safety: if the text mentions a different age, assess with the younger one (child danger rules are stricter).
+    const ageUsed = nlp?.age !== undefined ? Math.min(nlp.age, b.age) : b.age;
+    res.json({ ...triage(all, ageUsed, b.county), ageUsed, understood: nlp ? { found: nlp.found, negated: nlp.negated, age: nlp.age, pregnant: nlp.pregnant } : null, used: all });
   });
 
   // ---------- care hub: education & recovery ----------

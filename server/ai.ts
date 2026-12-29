@@ -157,6 +157,51 @@ const RULES: { name: string; service: string; med?: string; sx: Record<string, n
   { name: "Typhoid-like illness", service: "Laboratory services", sx: { Fever: 2, "Abdominal pain": 2, Headache: 1, "Body weakness": 2 } },
   { name: "Envenomation / rabies exposure", service: "Accident & Emergency", med: "Anti-snake venom", sx: { "Snake or dog bite": 6 } },
 ];
+// Free-text understanding: maps a person's own words (English or Kiswahili) to known symptoms.
+// Rule-based and explainable: every match returns the phrase that triggered it.
+const LEXICON: [string, RegExp][] = [
+  ["Cough for more than 2 weeks", /cough(ing)?[^.;]{0,40}?\b(([2-9]|\d{2,})\s*(weeks?|months?)|(two|three|four|several|many)\s*(weeks?|months?)|a month|long time)|kikohozi[^.;]{0,30}?(wiki\s*(mbili|tatu|nne)|mwezi|miezi)|(chronic|persistent|long[- ]lasting) cough/i],
+  ["Severe headache with blurred vision", /(severe|bad|terrible|serious)[^.;]{0,15}headache[^.;]{0,40}(blur|vision|see)|(blurred|blurry|poor) (vision|eyesight)|siwezi kuona vizuri|macho (yanafifia|hayaoni)/i],
+  ["Bleeding in pregnancy", /(pregnan|expecting|mjamzito|ujauzito)[^.;]{0,60}(bleed|blood|damu)|(bleed|blood|damu)[^.;]{0,60}(pregnan|mjamzito|ujauzito)/i],
+  ["Convulsions / fits", /convuls|seizure|\bfits?\b|fitting|kifafa|degedege|shaking uncontrollably/i],
+  ["Unconscious or very drowsy", /unconscious|passed out|faint(ed|ing)?|not waking|won'?t wake|very (drowsy|sleepy)|collapsed|kuzimia|amezimia|hajitambui/i],
+  ["Severe bleeding / injury", /(heavy|severe|lots of|a lot of|won'?t stop|nonstop)[^.;]{0,15}(bleed|blood)|(accident|deep (cut|wound)|fracture|broken (bone|leg|arm)|stab|gunshot|burn(s|ed)?)\b|ajali|damu nyingi|amevunjika/i],
+  ["Snake or dog bite", /(snake|nyoka|dog|mbwa)[^.;]{0,20}(bit|bite|bitten|ameuma|kuumwa|ng'?atwa)|(bit|bitten|bite|kuumwa|ng'?atwa)[^.;]{0,20}(snake|nyoka|dog|mbwa)/i],
+  ["Difficulty breathing", /(difficult|hard|trouble|struggl|can'?t|cannot|unable)[^.;]{0,15}(breath|breathe)|short(ness)? of breath|breathless|gasping|wheez|kupumua (kwa shida|vigumu)|siwezi kupumua|kubanwa na kifua/i],
+  ["Chest pain", /chest (pain|hurts|ache|tight)|pain in (my|the) chest|maumivu ya kifua|kifua kinauma/i],
+  ["Watery diarrhoea", /diarr?h(o)?ea|loose (stool|motion)s?|watery stool|running stomach|runny tummy|kuhara|kuendesha|tumbo la kuhara/i],
+  ["Vomiting", /vomit|throwing up|throw up|puk(e|ing)|kutapika|natapika|anatapika/i],
+  ["Abdominal pain", /(stomach|abdominal|abdomen|tummy|belly)[^.;]{0,10}(pain|ache|hurts|cramp)|stomach ?ache|tumbo (linauma|kuuma)|maumivu ya tumbo/i],
+  ["Fever", /fever|high (temp|temperature)|hot body|body (is )?hot|feverish|temperature (of )?(3[89]|4[0-2])|\b(3[89]|4[0-2])(\.\d)?\s*°?\s*c\b|homa|joto (jingi|kali)|mwili (una|ni) joto/i],
+  ["Chills / shivering", /chill|shiver|shaking with cold|feeling cold|baridi|kutetemeka/i],
+  ["Headache", /headache|head (pain|hurts|aches)|maumivu ya kichwa|kichwa (kinauma|kuuma)/i],
+  ["Cough", /cough|kikohozi|kukohoa|nakohoa/i],
+  ["Night sweats", /(night|sleep)[^.;]{0,15}sweat|sweat(ing)?[^.;]{0,15}(at night|in bed)|jasho (usiku|jingi)/i],
+  ["Weight loss", /(los(t|ing|e)|dropp(ed|ing))[^.;]{0,10}(weight|kilos?|kgs?)|weight loss|getting thin|nimekonda|kupungua uzito|amekonda/i],
+  ["Rash", /rash|spots on (my|the|his|her) (skin|body)|skin (spots|bumps)|upele|vipele/i],
+  ["Red eyes", /red eyes?|eyes? (are |is )?red|pink eye|macho mekundu|macho mekundu/i],
+  ["Excessive thirst", /(very|always|extremely|so) thirsty|excessive thirst|thirsty all the time|kiu (kali|nyingi|sana)/i],
+  ["Frequent urination", /(urinat|pee|peeing|passing urine)[^.;]{0,20}(often|a lot|frequent|many times|all the time)|frequent urination|kukojoa mara kwa mara|kukojoa sana/i],
+  ["Body weakness", /weak(ness)?|tired|fatigue|no energy|exhausted|udhaifu|uchovu|nimechoka|mwili (dhaifu|umechoka)/i],
+  ["Joint pain", /joint(s)? (pain|ache|hurt)|pain(ful)? (in )?(my )?joints|body ache|aching (body|joints)|maumivu ya viungo|viungo vinauma/i],
+];
+const NEG_RE = /\b(no|not|never|without|don'?t have|do not have|haven'?t|hakuna|sina|hana|bila)\b[^.;,]{0,25}$/i;
+export function understandText(text: string) {
+  const found: { symptom: string; phrase: string }[] = [];
+  const negated: { symptom: string; phrase: string }[] = [];
+  const t = (text || "").slice(0, 1000);
+  for (const [symptom, re] of LEXICON) {
+    const m = t.match(re); if (!m || m.index === undefined) continue;
+    const before = t.slice(Math.max(0, m.index - 30), m.index);
+    (NEG_RE.test(before) ? negated : found).push({ symptom, phrase: m[0].trim() });
+  }
+  // A long cough implies cough too; avoid double-reporting the same phrase.
+  const ageMatch = t.match(/\b(\d{1,3})\s*(years?|yrs?|y\/o|miaka)\b|\bmiaka\s*(\d{1,3})/i);
+  const age = ageMatch ? Number(ageMatch[1] || ageMatch[3]) : undefined;
+  const pregnant = /pregnan|expecting|mjamzito|ujauzito/i.test(t);
+  return { found, negated, age: age !== undefined && age <= 120 ? age : undefined, pregnant };
+}
+
 export function triage(symptoms: string[], age: number, county?: string) {
   const red = symptoms.filter((s) => RED.includes(s));
   const childFever = age < 5 && symptoms.includes("Fever");
