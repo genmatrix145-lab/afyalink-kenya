@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, Building2, ClipboardList, Activity, Package, Landmark, Bug, MessageSquareHeart, Stethoscope, BookOpenCheck, MessagesSquare, ShieldCheck, ClipboardCheck, Menu, X, LogIn, LogOut, KeyRound } from "lucide-react";
+import { LayoutDashboard, Building2, ClipboardList, Activity, Package, Landmark, Bug, MessageSquareHeart, Stethoscope, BookOpenCheck, MessagesSquare, ShieldCheck, ClipboardCheck, Menu, X, LogIn, LogOut, KeyRound, ArrowLeft } from "lucide-react";
 import { useApp, timeAgo } from "@/lib/app";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -67,6 +67,27 @@ function LiveBadge() {
       {live.connected ? <span className="live-dot" /> : <span className="w-2 h-2 rounded-full bg-[#B27632]" />}
       <span>{live.connected ? `Live${live.last ? " · update " + timeAgo(live.last) : ""}` : "Reconnecting…"}</span>
     </div>
+  );
+}
+
+// Back button: steps back through pages visited inside the app; falls back to the overview
+function BackButton() {
+  const [loc, navigate] = useLocation();
+  const stack = useRef<string[]>([]);
+  useEffect(() => {
+    const st = stack.current;
+    if (st[st.length - 1] === loc) return;
+    if (st.length > 1 && st[st.length - 2] === loc) st.pop(); else st.push(loc);
+  }, [loc]);
+  if (loc === "/") return null;
+  const goBack = () => {
+    if (stack.current.length > 1) window.history.back();
+    else navigate("/");
+  };
+  return (
+    <Button size="sm" variant="ghost" onClick={goBack} aria-label="Go back" title="Go back" data-testid="button-back" className="px-2 shrink-0">
+      <ArrowLeft className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Back</span>
+    </Button>
   );
 }
 
@@ -156,6 +177,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border">
           <div className="flex items-center gap-3 px-4 lg:px-6 h-14">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)} data-testid="button-open-menu"><Menu className="w-5 h-5" /></button>
+            <BackButton />
             <div className="lg:hidden"><Logo /></div>
             <div className="hidden sm:block"><LiveBadge /></div>
             <div className="ml-auto flex items-center gap-2 min-w-0">
