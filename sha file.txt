@@ -1,0 +1,82 @@
+# AfyaWatch KE
+
+A live hospital management and oversight platform for Kenya's county and national referral hospitals. It runs in any browser, including Chrome, and gives patients, hospital staff and government officers one shared view of hospital activity, medicine stock, government funding and SHA (Social Health Authority) cover.
+
+Built for the challenge: *intelligent systems that use AI, IoT and data analytics to monitor patients, predict disease outbreaks, optimise resources and improve access to healthcare, especially in rural areas.*
+
+## Problem
+
+- Medicine and equipment stock-outs are found late, and hospitals cannot easily see each other's shortages.
+- Government officers cannot easily see how funded items are used, or how hospitals perform in inspections.
+- Patients have little voice, and many do not know whether they are registered for SHA.
+- Disease outbreaks are noticed late, especially in rural counties.
+
+## Solution
+
+| Area | What it does |
+|---|---|
+| National overview | Live totals for hospitals, alerts, shortages, ratings and government spend |
+| Hospitals, services and procedures | Hospital directory with sample Level 4, 5 and 6 services and procedures |
+| Live hospital monitor | Stock levels, days of stock left, shortage and stock-out alerts, IoT vaccine-fridge temperature |
+| Medicines and equipment | Stock across all hospitals, with a shortages-only filter |
+| Government funding | Value of government-funded items consumed, per hospital |
+| Disease surveillance | Weekly case counts by county, outbreak alerts and a short forecast |
+| Ratings and feedback | Poor, Medium, Good, Better, Excellent ratings with comments |
+| AI symptom checker | Rule-based triage with emergency red flags (guidance only, not a diagnosis) |
+| Care hub | Patient education and recovery check-ins with a recovery score |
+| Messages and calls | Chat between patients, doctors and staff, plus Jitsi video calls |
+| Government assessments | Inspection checklist for county officers, with public scores |
+| SHA registration | Patients check their cover and register, with a live contribution estimate |
+| SHA verification | Staff confirm whether a patient is ACTIVE, LAPSED or NOT REGISTERED |
+| SHA insights | Aggregated registrations, active cover rate and county breakdown for government |
+| SHA covered and excluded | The funds, what each covers, free services and exclusions |
+| Security and responsible AI | Policy summary, and an audit log for admins |
+
+## Technical implementation
+
+- **Backend:** Python, Flask, SQLite, gunicorn for deployment
+- **Frontend:** single-page app in plain JavaScript with a responsive sidebar, refreshing live every 3 seconds
+- **IoT:** a simulator publishes fridge-temperature readings and consumption events. Real ESP32 sensors can replace it through the same tables.
+- **Analytics and AI:** days-of-stock forecasting, outbreak detection (latest week against mean plus two standard deviations), a 3-week forecast, and rule-based triage
+- **Security:** hashed passwords, signed HttpOnly session cookies, role-based access control (patient, doctor, staff, county officer, admin), login lockout, audit log, national IDs stored as keyed hashes and shown masked
+- **Hosting:** Dockerfile included for Google Cloud Run
+
+## Run it (Termux or Linux)
+
+```bash
+pkg install python git        # Termux; on Linux use your package manager
+pip install flask
+git clone https://github.com/genmatrix145-lab/afyawatch-ke.git
+cd afyawatch-ke
+ADMIN_PASSWORD='ChooseAStrongOne123' python app.py
+```
+
+Open `http://localhost:5000/app`. Admin login: `admin@afya.local` with the password you set.
+
+## Demo guide
+
+1. Register a patient account, open **SHA registration**, and register.
+2. Log in as admin, open **SHA verification**, and try `99000001` (active), `99000002` (lapsed) and any other ID (not registered).
+3. Open **Live hospital monitor** and watch stock fall and alerts appear. Press **+100** to restock.
+4. Open **Disease surveillance** to see the outbreak alerts for Kisumu (malaria) and Garissa (cholera).
+5. Submit an inspection under **Government assessments** and a rating under **Ratings and feedback**.
+6. Open **SHA insights** for the government view.
+
+## Responsible and safe by design
+
+- The prototype uses simulated data only. Do not enter real patient data.
+- AI features give guidance and alerts. A health worker makes every clinical decision.
+- Emergency care is never denied because of SHA status, and the verification page says so.
+- Real use needs consent, encryption, Kenya Data Protection Act compliance and a data-protection impact assessment.
+
+## Limitations and future improvements
+
+- The SHA registry here is simulated. The next step is integrating with the SHA HMIS and KHIS/DHIS2 through HL7 FHIR.
+- Persistent storage (Cloud SQL / PostgreSQL) instead of SQLite.
+- Real IoT devices over MQTT, and trained outbreak models using real surveillance data.
+- USSD and SMS access for rural users, Kiswahili interface, offline-first PWA.
+- Video-recorded patient feedback, MFA for staff and officers, and detailed procurement tracking.
+
+## License
+
+MIT
